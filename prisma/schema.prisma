@@ -1,0 +1,130 @@
+// Prisma schema — Landings CMS
+// Datasource is SQLite for simple dev. Swap to postgresql/mysql in production by changing the
+// provider here and regenerating the client.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Users ----------
+
+// SQLite doesn't support enums; use a string with a comment for allowed values:
+// role: "USER" | "ADMIN"
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String?
+  role         String   @default("USER")
+  phone        String?
+  address      String?
+  city         String?
+  country      String?
+  zip          String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+// ---------- Pages (landings) ----------
+
+model Page {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  // Multilingual title/description stored as JSON: { ru: string, en: string, de: string }
+  title       String
+  description String
+  // Base price in EUR cents (integer, for currency conversions)
+  priceCents  Int
+  // JSON array of { name: { ru, en, de }, hex, image } — see types/cms.ts
+  colors      String   @default("[]")
+  // JSON array of size strings, e.g. ["S","M","L","XL"]
+  sizes       String   @default("[]")
+  // Default cover image (used when no color is selected). Other images live inside `colors`.
+  coverImage  String
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  promos      Promo[]
+  orderItems  OrderItem[]
+}
+
+// ---------- Promo codes ----------
+
+model Promo {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  // Percentage discount, integer 1..100
+  percent     Int
+  active      Boolean  @default(true)
+  // Optional binding to a single page; null = applies to all
+  pageId      String?
+  page        Page?    @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ---------- Site settings (single-row config) ----------
+
+model SiteSettings {
+  id              String  @id @default("singleton")
+  // Stored as JSON: { ru, en, de }
+  brandName       String  @default("{\"ru\":\"Sunday Service\",\"en\":\"Sunday Service\",\"de\":\"Sunday Service\"}")
+  headerTagline   String  @default("{\"ru\":\"Снаряжение для приключений\",\"en\":\"Gear for the outdoors\",\"de\":\"Ausruestung fuer draussen\"}")
+  heroTitle       String  @default("{\"ru\":\"Снаряжение, которое работает\",\"en\":\"Gear that works\",\"de\":\"Ausruestung, die funktioniert\"}")
+  heroSubtitle    String  @default("{\"ru\":\"Подобраны лендинги наших товаров.\",\"en\":\"Our hand-picked product landings.\",\"de\":\"Unsere ausgewaehlten Produkt-Landings.\"}")
+  footerText      String  @default("{\"ru\":\"Sunday Service. Все права защищены.\",\"en\":\"Sunday Service. All rights reserved.\",\"de\":\"Sunday Service. Alle Rechte vorbehalten.\"}")
+  updatedAt       DateTime @updatedAt
+}
+
+// ---------- Orders ----------
+
+// status: "PENDING" | "PAID" | "CANCELLED"
+
+model Order {
+  id              String   @id @default(cuid())
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestEmail      String?
+  // Snapshot of customer details at order time
+  fullName        String
+  email           String
+  phone           String
+  address         String
+  city            String
+  country         String
+  zip             String
+  // Currency the customer paid in (EUR/USD/RUB) and totals in that currency in cents
+  currency        String   @default("EUR")
+  subtotalCents   Int
+  discountCents   Int      @default(0)
+  totalCents      Int
+  promoCode       String?
+  // Discount tier applied (percent)
+  discountPercent Int      @default(0)
+  status          String   @default("PENDING")
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  items           OrderItem[]
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  pageId       String
+  page         Page    @relation(fields: [pageId], references: [id])
+  // Snapshot fields so deletes don't break history
+  titleSnapshot String
+  color        String?
+  size         String?
+  unitCents    Int
+  quantity     Int     @default(1)
+}

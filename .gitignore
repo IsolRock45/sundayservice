@@ -1,0 +1,31 @@
+node_modules
+.next
+out
+build
+dist
+
+# env
+.env
+.env.local
+.env.*.local
+
+# prisma
+prisma/dev.db
+prisma/dev.db-journal
+
+# build artifacts
+tsconfig.tsbuildinfo
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# editor
+.vscode
+.idea
+.DS_Store
+
+# uploads (local dev)
+public/uploads
